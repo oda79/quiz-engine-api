@@ -79,6 +79,9 @@ npm start
 - SQLite is used as persistent storage.
 - Migrations are executed automatically on startup (`runMigrations()`).
 - Default DB file: `data/quiz-engine.db`.
+- Default seeded admin:
+  - `email`: `admin@quiz-engine.com`
+  - `password`: `123456`
 
 ## Authentication and Roles
 - Authentication is token-based (Bearer JWT).
@@ -92,6 +95,10 @@ Authorization: Bearer <token>
 
 ## API Endpoints
 Base path: `/api`
+
+OpenAPI/Swagger:
+- `GET /api/docs` (Swagger UI)
+- Open docs at: `http://localhost:3000/api/docs`
 
 Health:
 - `GET /health`
@@ -113,7 +120,7 @@ Quiz attempts:
 - `GET /quiz-attempts/history` (user)
 
 ## Example Flow
-1. Register/login as admin.
+1. Login as seeded admin (`admin@quiz-engine.com` / `123456`), or create another admin record directly in the database after migration.
 2. Create a quiz.
 3. Add questions to the quiz.
 4. Register/login as user.
@@ -124,21 +131,13 @@ Quiz attempts:
 ## Testing
 Run tests:
 ```bash
-npm test
+npm test -- --runInBand
 ```
 
-Current state: test framework is configured (Jest), but no test files are included yet.
-
-## Notes and Potential Improvements
-Given more time, the following improvements are recommended:
-- Add comprehensive integration tests for auth, quiz CRUD, and attempts.
-- Add Swagger/OpenAPI documentation.
-- Enforce secure JWT configuration (no development fallback secret in production).
-- Add pagination/filtering for quiz and history endpoints.
-- Implement quiz time-limit enforcement and attempt expiration handling.
-- Add attempt-level answer details endpoint (without exposing correct answers before submission).
-- Improve audit fields (`updated_at` triggers) and soft-delete strategy if needed.
-- Add Docker support and CI workflow.
+Coverage report:
+```bash
+npm test -- --runInBand --coverage
+```
 
 ## Assignment Alignment
 Implemented core requirements:
@@ -147,9 +146,21 @@ Implemented core requirements:
 - Taking quizzes as users
 - Scoring and answer correctness in submission response
 - Result tracking and history
+- Swagger/OpenAPI documentation endpoint (`/api/docs`)
+- Automated tests (unit + integration)
 
 Partially implemented / pending bonus:
 - Time limit exists in data model but is not enforced yet
-- Retakes are supported by separate attempts
-- Swagger documentation is not yet added
-- Test coverage not yet added
+- Retakes are supported via multiple attempts per user per quiz
+- OpenAPI can be expanded with richer examples and stricter reusable schemas
+
+## Notes and Potential Improvements
+Given more time, the following improvements are recommended:
+- Expand test coverage with additional edge cases, negative-path scenarios, and API contract tests.
+- Add pagination/filtering for quiz and history endpoints.
+- Implement quiz time-limit enforcement and automatic attempt expiration handling.
+- Add attempt review endpoint(s) with safe answer visibility rules.
+- Add refresh-token flow for long-lived sessions.
+- Add JWT secret rotation using key identifiers.
+- Improve audit behavior (`updated_at` auto-update triggers) and evaluate soft-delete strategy if needed.
+- Add Docker support and CI workflow with lint/build/test gates.

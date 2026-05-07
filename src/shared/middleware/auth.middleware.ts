@@ -2,8 +2,9 @@ import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { UserRole } from "../schemas/common.schemas";
 import { AppError } from "../errors/AppError";
+import { getRequiredEnv } from "../config/env";
 
-const JWT_SECRET = process.env.JWT_SECRET ?? "";
+const JWT_SECRET = getRequiredEnv("JWT_SECRET");
 
 type JwtPayload = {
   sub: number;

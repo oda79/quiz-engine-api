@@ -1,0 +1,575 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Quiz Engine API",
+    "version": "1.0.0",
+    "description": "API for quiz management and quiz attempts with role-based access."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local"
+    }
+  ],
+  "tags": [
+    { "name": "Health" },
+    { "name": "Auth" },
+    { "name": "Quizzes" },
+    { "name": "Attempts" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" },
+          "details": {}
+        },
+        "required": ["error"]
+      },
+      "AuthUser": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "email": { "type": "string", "format": "email", "example": "user@example.com" },
+          "role": { "type": "string", "enum": ["admin", "user"] }
+        },
+        "required": ["id", "email", "role"]
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string", "example": "<jwt-token>" },
+          "user": { "$ref": "#/components/schemas/AuthUser" }
+        },
+        "required": ["token", "user"]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "minLength": 6 }
+        },
+        "required": ["email", "password"]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "minLength": 6 }
+        },
+        "required": ["email", "password"]
+      },
+      "Quiz": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "title": { "type": "string" },
+          "description": { "type": "string", "nullable": true },
+          "timeLimitSeconds": { "type": "integer", "nullable": true },
+          "isPublished": { "type": "boolean" },
+          "createdBy": { "type": "integer" }
+        },
+        "required": ["id", "title", "isPublished", "createdBy"]
+      },
+      "CreateQuizRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "timeLimitSeconds": { "type": "integer", "minimum": 1 },
+          "isPublished": { "type": "boolean", "default": true }
+        },
+        "required": ["title"]
+      },
+      "UpdateQuizRequest": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "timeLimitSeconds": { "type": "integer", "minimum": 1 },
+          "isPublished": { "type": "boolean" }
+        }
+      },
+      "CreateQuestionRequest": {
+        "type": "object",
+        "properties": {
+          "questionText": { "type": "string", "minLength": 1 },
+          "options": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "minItems": 2
+          },
+          "correctOptionIndex": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["questionText", "options", "correctOptionIndex"]
+      },
+      "Question": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "quizId": { "type": "integer" },
+          "questionText": { "type": "string" },
+          "options": { "type": "array", "items": { "type": "string" } },
+          "correctOptionIndex": { "type": "integer" }
+        },
+        "required": ["id", "quizId", "questionText", "options", "correctOptionIndex"]
+      },
+      "StartAttemptRequest": {
+        "type": "object",
+        "properties": {
+          "quizId": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["quizId"]
+      },
+      "QuizQuestionForAttempt": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "questionText": { "type": "string" },
+          "options": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["id", "questionText", "options"]
+      },
+      "StartAttemptResponse": {
+        "type": "object",
+        "properties": {
+          "attemptId": { "type": "integer" },
+          "quiz": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "title": { "type": "string" },
+              "description": { "type": "string", "nullable": true },
+              "timeLimitSeconds": { "type": "integer", "nullable": true }
+            },
+            "required": ["id", "title"]
+          },
+          "questions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/QuizQuestionForAttempt" }
+          }
+        },
+        "required": ["attemptId", "quiz", "questions"]
+      },
+      "SubmitAttemptRequest": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "questionId": { "type": "integer", "minimum": 0 },
+                "selectedOptionIndex": { "type": "integer", "minimum": 0 }
+              },
+              "required": ["questionId", "selectedOptionIndex"]
+            }
+          }
+        },
+        "required": ["answers"]
+      },
+      "SubmitAttemptResponse": {
+        "type": "object",
+        "properties": {
+          "attemptId": { "type": "integer" },
+          "quizId": { "type": "integer" },
+          "score": { "type": "integer" },
+          "totalQuestions": { "type": "integer" },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "questionId": { "type": "integer" },
+                "selectedOptionIndex": { "type": "integer" },
+                "isCorrect": { "type": "boolean" }
+              },
+              "required": ["questionId", "selectedOptionIndex", "isCorrect"]
+            }
+          }
+        },
+        "required": ["attemptId", "quizId", "score", "totalQuestions", "answers"]
+      },
+      "QuizHistoryItem": {
+        "type": "object",
+        "properties": {
+          "attemptId": { "type": "integer" },
+          "quizId": { "type": "integer" },
+          "quizTitle": { "type": "string" },
+          "score": { "type": "integer", "nullable": true },
+          "totalQuestions": { "type": "integer", "nullable": true },
+          "status": { "type": "string", "enum": ["in_progress", "completed", "expired"] },
+          "startedAt": { "type": "string" },
+          "submittedAt": { "type": "string", "nullable": true }
+        },
+        "required": ["attemptId", "quizId", "quizTitle", "status", "startedAt"]
+      }
+    }
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" }
+                  },
+                  "required": ["status"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Register user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthResponse" }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already exists",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quizzes": {
+      "get": {
+        "tags": ["Quizzes"],
+        "summary": "List quizzes",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "List of quizzes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Quiz" }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Quizzes"],
+        "summary": "Create quiz (admin)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateQuizRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Quiz" }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quizzes/{id}": {
+      "patch": {
+        "tags": ["Quizzes"],
+        "summary": "Update quiz (admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateQuizRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Quiz" }
+              }
+            }
+          },
+          "404": {
+            "description": "Quiz not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Quizzes"],
+        "summary": "Delete quiz (admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Quiz not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quizzes/{id}/questions": {
+      "post": {
+        "tags": ["Quizzes"],
+        "summary": "Add question to quiz (admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateQuestionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Question" }
+              }
+            }
+          },
+          "404": {
+            "description": "Quiz not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quiz-attempts": {
+      "post": {
+        "tags": ["Attempts"],
+        "summary": "Start quiz attempt (user)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StartAttemptRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Attempt started",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StartAttemptResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Quiz not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quiz-attempts/{id}/submit": {
+      "post": {
+        "tags": ["Attempts"],
+        "summary": "Submit quiz attempt (user)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SubmitAttemptRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Submitted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubmitAttemptResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Attempt not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quiz-attempts/history": {
+      "get": {
+        "tags": ["Attempts"],
+        "summary": "Get user quiz history",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "History",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/QuizHistoryItem" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

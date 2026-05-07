@@ -5,8 +5,10 @@ import { createUser, findUserByEmail, findUserById } from "./auth.repository";
 import type { UserRow } from "./auth.repository";
 import type { AuthResult, User } from "./auth.types";
 import type { UserRole } from "../../shared/schemas/common.schemas";
+import { getRequiredEnv } from "../../shared/config/env";
 
-const JWT_SECRET = process.env.JWT_SECRET ?? "";
+const JWT_SECRET = getRequiredEnv("JWT_SECRET");
+
 
 function mapUserRowToUser(row: UserRow): User {
   return {

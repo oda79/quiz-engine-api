@@ -72,4 +72,16 @@ export function runMigrations(): void {
     CREATE INDEX IF NOT EXISTS idx_attempts_quiz_id ON quiz_attempts(quiz_id);
     CREATE INDEX IF NOT EXISTS idx_answers_attempt_id ON attempt_answers(attempt_id);
   `);
+
+  db.prepare(`
+    INSERT INTO users (email, password_hash, role)
+    SELECT ?, ?, 'admin'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM users WHERE email = ?
+    )
+  `).run(
+    "admin@quiz-engine.com",
+    "$2b$10$BsZwHHJDFxQeChZevc24outCPomNjkuZ8NY2ALjbtjrLowMzRXOxu",
+    "admin@quiz-engine.com"
+  );
 }
